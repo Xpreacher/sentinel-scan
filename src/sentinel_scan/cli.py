@@ -25,7 +25,12 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sentinel-scan",
         description="Authorized, non-invasive TCP service and vulnerability scanner.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
+            "examples:\n"
+            "  sentinel-scan scan --target 127.0.0.1 --i-have-authorization --output report.json\n"
+            "  sentinel-scan scan --target 192.0.2.0/24 --ports 22,80,443 --i-have-authorization --html-output report.html\n\n"
+            "Run 'sentinel-scan scan --help' for all scan options.\n"
             "Only scan systems you own or are explicitly authorized to assess. "
             "This tool does not execute exploits."
         ),

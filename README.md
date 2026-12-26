@@ -30,7 +30,8 @@ An explicit authorization acknowledgement is required:
 sentinel-scan scan \
   --target 192.0.2.10 \
   --i-have-authorization \
-  --output report.json
+  --output report.json \
+  --html-output report.html
 ```
 
 Scan selected ports or an inclusive range:
@@ -55,7 +56,7 @@ previously cached data, pass `--offline`; missing or stale cache data is
 reported as a warning. An offline run never silently treats a missing cache
 as a clean result.
 
-The JSON report includes resolved scope, open services, observed banners,
+The JSON report (and optional standalone HTML report via `--html-output`) includes resolved scope, open services, observed banners,
 possible CVE matches, version-specific Exploit-DB catalog references, NVD and
 vendor-reference links, remediation guidance, warnings, and scan limitations.
 Exploit-DB references are based on product/version text in catalog descriptions;
