@@ -1,10 +1,12 @@
 # SentinelScan
 
+**Language: Python 3.10+**
+
 SentinelScan is an authorized, non-invasive TCP service and vulnerability
-scanner. It discovers open ports, makes a limited set of service/version
-fingerprints, matches observed versions against NVD CVE records, and looks up
-exact product/version text in the Exploit-DB catalog. It does **not** execute
-or download exploits.
+scanner written in Python. It discovers open ports, makes a limited set of
+service/version fingerprints, matches observed versions against NVD CVE
+records, and looks up exact product/version text in the Exploit-DB catalog. It
+does **not** execute or download exploits.
 
 Version-based matches are reported as **possible**, not confirmed
 vulnerabilities. A service banner can be inaccurate, and a match alone cannot
