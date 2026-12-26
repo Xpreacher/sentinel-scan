@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinel-scan"
+version = "0.1.0"
+description = "An authorized, non-invasive network service and vulnerability scanner"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Xpreacher" }]
+dependencies = []
+
+[project.scripts]
+sentinel-scan = "sentinel_scan.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
