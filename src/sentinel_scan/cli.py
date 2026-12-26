@@ -1,4 +1,4 @@
-"""Command-line interface."""
+﻿"""Command-line interface."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import Any
 
 from . import __version__
 from .exploitdb import get_exploitdb_matches
+from .html_report import render_html_report
 from .scanner import DEFAULT_PORTS, MAX_PORTS, MAX_TARGETS, parse_ports, resolve_targets, scan
 from .vulnerabilities import find_vulnerabilities, get_cves
 
@@ -48,6 +49,7 @@ def _parser() -> argparse.ArgumentParser:
     scan_parser.add_argument("--database", default=_default_database(), help="local SQLite CVE cache")
     scan_parser.add_argument("--offline", action="store_true", help="use cached CVE data only")
     scan_parser.add_argument("--output", help="write the JSON report to this file")
+    scan_parser.add_argument("--html-output", help="write an easy-to-read HTML report to this file")
     return parser
 
 
@@ -155,6 +157,12 @@ def run_scan(args: argparse.Namespace) -> int:
         with open(output_path, "w", encoding="utf-8") as report_file:
             report_file.write(encoded + "\n")
         print(f"JSON report written to {output_path}")
+    if args.html_output:
+        html_path = os.path.abspath(args.html_output)
+        os.makedirs(os.path.dirname(html_path), exist_ok=True)
+        with open(html_path, "w", encoding="utf-8") as html_file:
+            html_file.write(render_html_report(report))
+        print(f"HTML report written to {html_path}")
     print(
         f"Scanned {len(hosts)} address(es), {len(ports)} TCP port(s): "
         f"{len(observations)} open service(s), {len(findings)} possible CVE finding(s), "
@@ -200,4 +208,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

@@ -48,6 +48,18 @@ class ReportTests(unittest.TestCase):
         self.assertIn("possible", findings[0]["confidence"])
         self.assertIn("Upgrade", findings[0]["remediation"])
 
+    def test_renders_html_report(self) -> None:
+        from sentinel_scan.html_report import render_html_report
+        html_text = render_html_report({
+            "scope": {"target": "127.0.0.1", "tcp_ports": [80]},
+            "generated_at": "2026-01-01T00:00:00Z",
+            "open_services": [{"host": "127.0.0.1", "port": 80, "service": "HTTP", "product": "http_server", "version": "2.4.49", "exploitdb_references": []}],
+            "findings": [{"severity": "CRITICAL", "cve_id": "CVE-2021-41773", "host": "127.0.0.1", "port": 80, "product": "http_server", "version": "2.4.49", "description": "Test finding"}],
+            "warnings": [],
+        })
+        self.assertIn("SentinelScan Security Report", html_text)
+        self.assertIn("CVE-2021-41773", html_text)
+
     def test_services_include_exploitdb_references(self):
         reference = {
             "exploit_id": "1001",
