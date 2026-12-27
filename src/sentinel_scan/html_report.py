@@ -29,11 +29,12 @@ def render_html_report(report: dict[str, Any]) -> str:
             f"<td>{html.escape(str(svc.get('port', '')))}</td>"
             f"<td>{html.escape(str(svc.get('service') or '-'))}</td>"
             f"<td>{html.escape(str(svc.get('product') or '-'))} {html.escape(str(svc.get('version') or ''))}</td>"
+            f"<td>{html.escape(str(svc.get('os_guess') or '-'))}</td>"
             f"<td>{edb_links}</td>"
             f"</tr>"
         )
     if not service_rows:
-        service_rows = '<tr><td colspan="5">No open services detected.</td></tr>'
+        service_rows = '<tr><td colspan="6">No open services detected.</td></tr>'
 
     finding_rows = ""
     for f in findings:
@@ -90,11 +91,12 @@ def render_html_report(report: dict[str, Any]) -> str:
     <div class="card"><h3>Open Services</h3><p>{len(services)}</p></div>
     <div class="card"><h3>Possible CVEs</h3><p>{len(findings)}</p></div>
     <div class="card"><h3>Ports Checked</h3><p>{len(scope.get('tcp_ports', []))}</p></div>
+    <div class="card"><h3>Duration</h3><p>{html.escape(str(report.get('duration_seconds', '-')))}s</p></div>
   </div>
   {warning_html}
   <h2>Open Services</h2>
   <table>
-    <thead><tr><th>Host</th><th>Port</th><th>Service</th><th>Product / Version</th><th>Exploit-DB References</th></tr></thead>
+    <thead><tr><th>Host</th><th>Port</th><th>Service</th><th>Product / Version</th><th>OS Guess</th><th>Exploit-DB References</th></tr></thead>
     <tbody>{service_rows}</tbody>
   </table>
   <h2>Possible CVE Findings</h2>

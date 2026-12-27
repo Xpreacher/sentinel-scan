@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,7 @@ from typing import Any
 from . import __version__
 from .exploitdb import get_exploitdb_matches
 from .html_report import render_html_report
-from .scanner import DEFAULT_PORTS, MAX_PORTS, MAX_TARGETS, parse_ports, resolve_targets, scan
+from .scanner import DEFAULT_PORTS, MAX_PORTS, MAX_TARGETS, discover_live_hosts, parse_ports, resolve_targets, scan
 from .vulnerabilities import find_vulnerabilities, get_cves
 
 
@@ -51,6 +52,16 @@ def _parser() -> argparse.ArgumentParser:
     )
     scan_parser.add_argument("--timeout", type=float, default=1.0, help="per-port connect timeout (0.1-10 sec)")
     scan_parser.add_argument("--workers", type=int, default=16, help="parallel probes (1-64)")
+    scan_parser.add_argument(
+        "--discover-hosts",
+        action="store_true",
+        help="probe subnet targets first and only port-scan live hosts",
+    )
+    scan_parser.add_argument(
+        "--allow-full-ports",
+        action="store_true",
+        help="allow scanning more than 1024 ports (up to all 65535 TCP ports)",
+    )
     scan_parser.add_argument("--database", default=_default_database(), help="local SQLite CVE cache")
     scan_parser.add_argument("--offline", action="store_true", help="use cached CVE data only")
     scan_parser.add_argument("--output", help="write the JSON report to this file")
@@ -127,12 +138,14 @@ def run_scan(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    ports = parse_ports(args.ports)
-    if len(ports) > MAX_PORTS:
-        raise ValueError(f"At most {MAX_PORTS} ports may be scanned.")
+    port_limit = 65535 if getattr(args, "allow_full_ports", False) else MAX_PORTS
+    ports = parse_ports(args.ports, max_ports=port_limit)
     hosts = resolve_targets(args.target)
     if len(hosts) > MAX_TARGETS:
         raise ValueError(f"Target resolved to more than {MAX_TARGETS} addresses.")
+    if getattr(args, "discover_hosts", False) and len(hosts) > 1:
+        hosts = discover_live_hosts(hosts, ports=ports, timeout=args.timeout, workers=args.workers)
+    started = time.perf_counter()
     observations = scan(hosts, ports, args.timeout, args.workers)
     findings, warnings = _report_findings(observations, args.database, args.offline)
     severity_rank = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
@@ -154,6 +167,7 @@ def run_scan(args: argparse.Namespace) -> int:
         "tool": "sentinel-scan",
         "version": __version__,
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "duration_seconds": round(time.perf_counter() - started, 2),
         "authorization_confirmed": True,
         "scope": {"target": args.target, "resolved_addresses": list(hosts), "tcp_ports": list(ports)},
         "limitations": [
@@ -186,7 +200,7 @@ def run_scan(args: argparse.Namespace) -> int:
             html_file.write(render_html_report(report))
         print(f"HTML report written to {html_path}")
     print(
-        f"Scanned {len(hosts)} address(es), {len(ports)} TCP port(s): "
+        f"Scanned {len(hosts)} address(es), {len(ports)} TCP port(s) in {report['duration_seconds']}s: "
         f"{len(observations)} open service(s), {len(findings)} possible CVE finding(s), "
         f"{sum(len(service['exploitdb_references']) for service in services)} "
         "Exploit-DB reference(s)."
@@ -199,7 +213,8 @@ def run_scan(args: argparse.Namespace) -> int:
                 f"({observation.service})" if observation.service else None,
             ) if item
         )
-        print(f"  {observation.host}:{observation.port} {label}".rstrip())
+        os_tag = f" [OS guess: {observation.os_guess}]" if getattr(observation, "os_guess", None) else ""
+        print(f"  {observation.host}:{observation.port} {label}{os_tag}".rstrip())
         for reference in service["exploitdb_references"]:
             print(
                 f"    EXPLOIT-DB REFERENCE {reference['exploit_id']}: "

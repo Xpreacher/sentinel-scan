@@ -1,4 +1,4 @@
-"""Conservative TCP connect scanning and service banner collection."""
+"""Conservative TCP connect scanning, host discovery, and banner collection."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from .fingerprints import Fingerprint, identify_service
 DEFAULT_PORTS = (21, 22, 25, 53, 80, 110, 143, 443, 445, 587, 993, 995,
                  1433, 1521, 3306, 3389, 5432, 5900, 6379, 8080, 8443,
                  9200, 27017)
+DISCOVERY_PORTS = (22, 80, 443, 445, 3389, 8080)
 MAX_TARGETS = 256
 MAX_PORTS = 1024
 MAX_WORKERS = 64
@@ -28,13 +29,14 @@ class Observation:
     version: str | None
     cpe_name: str | None
     banner: str
+    os_guess: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
 
 
-def parse_ports(spec: str) -> tuple[int, ...]:
-    """Parse comma-separated ports and inclusive ranges, rejecting huge lists."""
+def parse_ports(spec: str, max_ports: int = MAX_PORTS) -> tuple[int, ...]:
+    """Parse comma-separated ports and inclusive ranges."""
     ports: set[int] = set()
     for part in spec.split(","):
         token = part.strip()
@@ -51,8 +53,8 @@ def parse_ports(spec: str) -> tuple[int, ...]:
         if start < 1 or end > 65535 or end < start:
             raise ValueError(f"Port range must be within 1-65535: {token}")
         ports.update(range(start, end + 1))
-        if len(ports) > MAX_PORTS:
-            raise ValueError(f"At most {MAX_PORTS} distinct ports may be scanned.")
+        if len(ports) > max_ports:
+            raise ValueError(f"At most {max_ports} distinct ports may be scanned.")
     return tuple(sorted(ports))
 
 
@@ -79,6 +81,43 @@ def resolve_targets(target: str) -> tuple[str, ...]:
             f"the maximum is {MAX_TARGETS}."
         )
     return tuple(str(address) for address in network.hosts())
+
+
+def _is_host_alive(host: str, probe_ports: tuple[int, ...], timeout: float) -> bool:
+    for port in probe_ports:
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return True
+        except ConnectionRefusedError:
+            # Active TCP reset proves the host is reachable on the network
+            return True
+        except (OSError, TimeoutError):
+            continue
+    return False
+
+
+def discover_live_hosts(hosts: Iterable[str], ports: Iterable[int] = DISCOVERY_PORTS,
+                        timeout: float = 0.4, workers: int = 32) -> tuple[str, ...]:
+    """Quickly filter a host list down to responsive targets before deep port scans."""
+    host_list = list(hosts)
+    if len(host_list) <= 1:
+        return tuple(host_list)
+    probe_ports = tuple(dict.fromkeys([*DISCOVERY_PORTS, *list(ports)[:4]]))
+    live: list[str] = []
+    with ThreadPoolExecutor(max_workers=min(workers, MAX_WORKERS)) as executor:
+        futures = {
+            executor.submit(_is_host_alive, host, probe_ports, min(timeout, 0.5)): host
+            for host in host_list
+        }
+        for future in as_completed(futures):
+            if future.result():
+                live.append(futures[future])
+    return tuple(
+        sorted(
+            live,
+            key=lambda value: (ipaddress.ip_address(value).version, int(ipaddress.ip_address(value))),
+        )
+    )
 
 
 def _read_banner(sock: socket.socket, host: str, port: int) -> str:
@@ -111,6 +150,7 @@ def _probe(host: str, port: int, timeout: float) -> Observation | None:
         version=fingerprint.version,
         cpe_name=fingerprint.cpe_name,
         banner=banner,
+        os_guess=fingerprint.os_guess,
     )
 
 
@@ -137,4 +177,3 @@ def scan(hosts: Iterable[str], ports: Iterable[int], timeout: float,
             item.port,
         ),
     )
-
