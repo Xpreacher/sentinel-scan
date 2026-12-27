@@ -18,7 +18,7 @@ SentinelScan is an authorized, non-invasive TCP service and vulnerability scanne
 Open your terminal (**PowerShell** on Windows, or **Terminal** on Mac/Linux) and run these three commands one by one:
 
 ```sh
-git clone https://github.com
+git clone https://github.com/Xpreacher/sentinel-scan.git
 cd sentinel-scan
 python -m pip install .
 ```
@@ -96,7 +96,7 @@ To run the automated unit test suite locally without reinstalling the package:
 
 * **Windows (PowerShell):**
   ```powershell
-  \$env:PYTHONPATH="src"; python -m unittest discover -s tests -v
+  $env:PYTHONPATH="src"; python -m unittest discover -s tests -v
   ```
 * **Mac / Linux:**
   ```sh
