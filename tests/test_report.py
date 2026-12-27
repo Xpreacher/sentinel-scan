@@ -48,6 +48,41 @@ class ReportTests(unittest.TestCase):
         self.assertIn("possible", findings[0]["confidence"])
         self.assertIn("Upgrade", findings[0]["remediation"])
 
+    def test_parses_nmap_xml_report(self) -> None:
+        import tempfile, os
+        from sentinel_scan.nmap_import import parse_nmap_xml
+        xml_sample = """<?xml version="1.0"?>
+<nmaprun>
+  <host>
+    <status state="up"/>
+    <address addr="192.0.2.55" addrtype="ipv4"/>
+    <os><osmatch name="Linux 5.15"/></os>
+    <ports>
+      <port protocol="tcp" portid="80">
+        <state state="open"/>
+        <service name="http" product="Apache" version="2.4.49"/>
+      </port>
+    </ports>
+  </host>
+</nmaprun>"""
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-8") as tmp:
+            tmp.write(xml_sample)
+            tmp_path = tmp.name
+        try:
+            hosts, ports, obs = parse_nmap_xml(tmp_path)
+            self.assertEqual(hosts, ["192.0.2.55"])
+            self.assertEqual(ports, [80])
+            self.assertEqual(len(obs), 1)
+            self.assertEqual(obs[0].product, "http_server")
+            self.assertEqual(obs[0].version, "2.4.49")
+            self.assertEqual(obs[0].os_guess, "Linux 5.15")
+        finally:
+            os.remove(tmp_path)
+
+    def test_tls_inspector_handles_unreachable_port_safely(self) -> None:
+        from sentinel_scan.tls_check import inspect_tls_certificate
+        self.assertIsNone(inspect_tls_certificate("127.0.0.1", 1, timeout=0.1))
+
     def test_renders_html_report(self) -> None:
         from sentinel_scan.html_report import render_html_report
         html_text = render_html_report({

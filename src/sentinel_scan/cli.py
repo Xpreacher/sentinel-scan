@@ -14,6 +14,7 @@ from typing import Any
 from . import __version__
 from .exploitdb import get_exploitdb_matches
 from .html_report import render_html_report
+from .nmap_import import parse_nmap_xml
 from .scanner import DEFAULT_PORTS, MAX_PORTS, MAX_TARGETS, discover_live_hosts, parse_ports, resolve_targets, scan
 from .vulnerabilities import find_vulnerabilities, get_cves
 
@@ -39,7 +40,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     scan_parser = commands.add_parser("scan", help="scan an authorized target")
-    scan_parser.add_argument("--target", required=True, help="one host/IP or CIDR range (max 256 addresses)")
+    scan_parser.add_argument("--target", help="one host/IP or CIDR range (max 256 addresses)")
+    scan_parser.add_argument("--nmap-xml", help="import an authorized Nmap XML (-oX) file instead of active scanning")
     scan_parser.add_argument(
         "--ports",
         default=",".join(map(str, DEFAULT_PORTS)),
@@ -138,15 +140,22 @@ def run_scan(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    port_limit = 65535 if getattr(args, "allow_full_ports", False) else MAX_PORTS
-    ports = parse_ports(args.ports, max_ports=port_limit)
-    hosts = resolve_targets(args.target)
-    if len(hosts) > MAX_TARGETS:
-        raise ValueError(f"Target resolved to more than {MAX_TARGETS} addresses.")
-    if getattr(args, "discover_hosts", False) and len(hosts) > 1:
-        hosts = discover_live_hosts(hosts, ports=ports, timeout=args.timeout, workers=args.workers)
     started = time.perf_counter()
-    observations = scan(hosts, ports, args.timeout, args.workers)
+    if getattr(args, "nmap_xml", None):
+        hosts, ports, observations = parse_nmap_xml(args.nmap_xml)
+        target_label = f"nmap-xml:{args.nmap_xml}"
+    else:
+        if not args.target:
+            raise ValueError("Either --target or --nmap-xml must be provided.")
+        port_limit = 65535 if getattr(args, "allow_full_ports", False) else MAX_PORTS
+        ports = parse_ports(args.ports, max_ports=port_limit)
+        hosts = resolve_targets(args.target)
+        if len(hosts) > MAX_TARGETS:
+            raise ValueError(f"Target resolved to more than {MAX_TARGETS} addresses.")
+        if getattr(args, "discover_hosts", False) and len(hosts) > 1:
+            hosts = discover_live_hosts(hosts, ports=ports, timeout=args.timeout, workers=args.workers)
+        observations = scan(hosts, ports, args.timeout, args.workers)
+        target_label = args.target
     findings, warnings = _report_findings(observations, args.database, args.offline)
     severity_rank = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
     if getattr(args, "min_severity", None):
@@ -169,7 +178,7 @@ def run_scan(args: argparse.Namespace) -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "duration_seconds": round(time.perf_counter() - started, 2),
         "authorization_confirmed": True,
-        "scope": {"target": args.target, "resolved_addresses": list(hosts), "tcp_ports": list(ports)},
+        "scope": {"target": target_label, "resolved_addresses": list(hosts), "tcp_ports": list(ports)},
         "limitations": [
             "Only TCP connect scans and limited banner-based fingerprints are performed.",
             "Banner/version data may be incomplete or inaccurate.",
@@ -214,6 +223,9 @@ def run_scan(args: argparse.Namespace) -> int:
             ) if item
         )
         os_tag = f" [OS guess: {observation.os_guess}]" if getattr(observation, "os_guess", None) else ""
+        tls = getattr(observation, "tls_info", None)
+        if tls:
+            os_tag += f" [TLS: {tls.get('status')} ({tls.get('protocol')}, expires in {tls.get('days_remaining')}d)]"
         print(f"  {observation.host}:{observation.port} {label}{os_tag}".rstrip())
         for reference in service["exploitdb_references"]:
             print(

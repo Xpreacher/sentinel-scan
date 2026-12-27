@@ -29,7 +29,9 @@ def render_html_report(report: dict[str, Any]) -> str:
             f"<td>{html.escape(str(svc.get('port', '')))}</td>"
             f"<td>{html.escape(str(svc.get('service') or '-'))}</td>"
             f"<td>{html.escape(str(svc.get('product') or '-'))} {html.escape(str(svc.get('version') or ''))}</td>"
-            f"<td>{html.escape(str(svc.get('os_guess') or '-'))}</td>"
+            f"<td>{html.escape(str(svc.get('os_guess') or '-'))}"
+            + (f"<br><small>TLS: {html.escape(str(svc['tls_info'].get('status')))} ({html.escape(str(svc['tls_info'].get('days_remaining')))}d)</small>" if svc.get('tls_info') else "")
+            + "</td>"
             f"<td>{edb_links}</td>"
             f"</tr>"
         )

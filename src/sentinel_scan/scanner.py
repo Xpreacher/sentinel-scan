@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from typing import Iterable
 
 from .fingerprints import Fingerprint, identify_service
+from .tls_check import TLS_PORTS, inspect_tls_certificate
 
 DEFAULT_PORTS = (21, 22, 25, 53, 80, 110, 143, 443, 445, 587, 993, 995,
                  1433, 1521, 3306, 3389, 5432, 5900, 6379, 8080, 8443,
@@ -30,6 +31,7 @@ class Observation:
     cpe_name: str | None
     banner: str
     os_guess: str | None = None
+    tls_info: dict[str, object] | None = None
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -141,6 +143,7 @@ def _probe(host: str, port: int, timeout: float) -> Observation | None:
     except (OSError, TimeoutError):
         return None
     fingerprint: Fingerprint = identify_service(port, banner)
+    tls_info = inspect_tls_certificate(host, port, timeout=timeout) if port in TLS_PORTS else None
     return Observation(
         host=host,
         port=port,
@@ -151,6 +154,7 @@ def _probe(host: str, port: int, timeout: float) -> Observation | None:
         cpe_name=fingerprint.cpe_name,
         banner=banner,
         os_guess=fingerprint.os_guess,
+        tls_info=tls_info,
     )
 
 

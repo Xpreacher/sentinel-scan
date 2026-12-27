@@ -58,7 +58,7 @@ previously cached data, pass `--offline`; missing or stale cache data is
 reported as a warning. An offline run never silently treats a missing cache
 as a clean result.
 
-The JSON report (and optional standalone HTML report via `--html-output`) includes resolved scope, open services, passive OS guesses from banners, observed banners,
+The JSON report (and optional standalone HTML report via `--html-output`) includes resolved scope, open services, passive OS guesses from banners, TLS/SSL certificate validity on HTTPS/TLS ports, observed banners,
 possible CVE matches (optionally filtered with `--min-severity`), version-specific Exploit-DB catalog references, NVD and
 vendor-reference links, remediation guidance, warnings, and scan limitations.
 Exploit-DB references are based on product/version text in catalog descriptions;
@@ -66,6 +66,17 @@ they are not proof that an exploit applies to the scanned system, and are not
 the authority for remediation. The official Exploit-DB CSV catalog is cached
 locally in the same SQLite database and refreshed every 30 days. NVD and
 Exploit-DB lookup failures are reported as warnings rather than clean results.
+
+
+Import an authorized Nmap XML scan (`-oX`) to match CVEs and generate reports:
+
+```sh
+sentinel-scan scan \
+  --nmap-xml scan.xml \
+  --i-have-authorization \
+  --output report.json \
+  --html-output report.html
+```
 
 ## Development
 
