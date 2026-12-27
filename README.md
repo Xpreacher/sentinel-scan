@@ -31,7 +31,8 @@ sentinel-scan scan \
   --target 192.0.2.10 \
   --i-have-authorization \
   --output report.json \
-  --html-output report.html
+  --html-output report.html \
+  --min-severity HIGH
 ```
 
 Scan selected ports or an inclusive range:
