@@ -6,7 +6,7 @@ SentinelScan is an authorized, non-invasive TCP service and vulnerability scanne
 
 > **Important Note on Accuracy:** Version-based CVE matches are reported as **possible**, not confirmed vulnerabilities. A service banner can be inaccurate, and a version match alone cannot prove whether a system's configuration or operating system is exploitable.
 
----![Uploading image.png…]()
+<img width="1820" height="1017" alt="image" src="https://github.com/user-attachments/assets/740369f8-0679-4183-bc12-17e55ae58821" />
 
 
 ## Beginner's Quick-Start Guide
