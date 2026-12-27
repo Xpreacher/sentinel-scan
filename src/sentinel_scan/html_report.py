@@ -9,7 +9,11 @@ from typing import Any
 def render_html_report(report: dict[str, Any]) -> str:
     scope = report.get("scope", {})
     services = report.get("open_services", [])
-    findings = report.get("findings", [])
+    severity_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    findings = sorted(
+        report.get("findings", []),
+        key=lambda item: severity_rank.get((item.get("severity") or "").upper(), 4),
+    )
     warnings = report.get("warnings", [])
 
     service_rows = ""

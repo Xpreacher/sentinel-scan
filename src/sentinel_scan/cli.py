@@ -55,6 +55,12 @@ def _parser() -> argparse.ArgumentParser:
     scan_parser.add_argument("--offline", action="store_true", help="use cached CVE data only")
     scan_parser.add_argument("--output", help="write the JSON report to this file")
     scan_parser.add_argument("--html-output", help="write an easy-to-read HTML report to this file")
+    scan_parser.add_argument(
+        "--min-severity",
+        choices=["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+        type=str.upper,
+        help="only report findings at or above this severity (LOW, MEDIUM, HIGH, CRITICAL)",
+    )
     return parser
 
 
@@ -129,6 +135,17 @@ def run_scan(args: argparse.Namespace) -> int:
         raise ValueError(f"Target resolved to more than {MAX_TARGETS} addresses.")
     observations = scan(hosts, ports, args.timeout, args.workers)
     findings, warnings = _report_findings(observations, args.database, args.offline)
+    severity_rank = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+    if getattr(args, "min_severity", None):
+        min_rank = severity_rank[args.min_severity]
+        findings = [
+            f for f in findings
+            if severity_rank.get((f.get("severity") or "").upper(), 0) >= min_rank
+        ]
+    findings.sort(
+        key=lambda f: severity_rank.get((f.get("severity") or "").upper(), 0),
+        reverse=True,
+    )
     services, exploitdb_warnings = _report_services(
         observations, args.database, args.offline
     )
