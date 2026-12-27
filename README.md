@@ -58,7 +58,7 @@ reported as a warning. An offline run never silently treats a missing cache
 as a clean result.
 
 The JSON report (and optional standalone HTML report via `--html-output`) includes resolved scope, open services, observed banners,
-possible CVE matches, version-specific Exploit-DB catalog references, NVD and
+possible CVE matches (optionally filtered with `--min-severity`), version-specific Exploit-DB catalog references, NVD and
 vendor-reference links, remediation guidance, warnings, and scan limitations.
 Exploit-DB references are based on product/version text in catalog descriptions;
 they are not proof that an exploit applies to the scanned system, and are not
